@@ -7,10 +7,11 @@ st.set_page_config(page_title="Job Genie", page_icon="🎩")
 
 
 def secret(name, default=None):
-    # st.secrets raises if no secrets file exists (e.g. running locally)
+    # st.secrets raises if there is no secrets file or the TOML is invalid
     try:
         return st.secrets.get(name, default)
-    except Exception:
+    except Exception as e:
+        st.session_state["secrets_error"] = type(e).__name__
         return default
 
 
@@ -33,23 +34,30 @@ def get_bundle():
 
 
 @st.cache_resource
-def get_client():
-    key = secret("GOOGLE_API_KEY")
-    if not key:
-        return None
+def make_client(key: str):
     from google import genai
     return genai.Client(api_key=key)
+
+
+def get_client():
+    # read the key on every run, so a key added later works without a reboot
+    key = secret("GOOGLE_API_KEY")
+    return make_client(key.strip()) if key else None
 
 
 def ask_gemini(prompt: str) -> str:
     client = get_client()
     if client is None:
+        if st.session_state.get("secrets_error"):
+            return ("⚠️ App ke Secrets padhe nahi ja sake. Format check karo: "
+                    '`GOOGLE_API_KEY = "your-key"` (quotes ke saath).')
         return "⚠️ AI suggestions band hain: `GOOGLE_API_KEY` secrets mein nahi mila."
     try:
         resp = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
         return resp.text or "⚠️ AI ne khaali jawab diya, dobara try karo."
     except Exception as e:  # network, quota, wrong model name
-        return f"⚠️ AI suggestions abhi nahi mil paaye ({type(e).__name__}). Prediction upar sahi hai."
+        return (f"⚠️ AI suggestions abhi nahi mil paaye ({type(e).__name__}: {str(e)[:160]}). "
+                "Prediction upar sahi hai.")
 
 
 def suggestions_prompt(student, prob, gains):

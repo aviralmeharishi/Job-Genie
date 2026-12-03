@@ -15,7 +15,10 @@ def secret(name, default=None):
         return default
 
 
-GEMINI_MODEL = secret("GEMINI_MODEL", "gemini-3.5-flash")
+# Tried in order. "gemini-flash-latest" is Google's alias that always points
+# to the current Flash model, so it survives model retirements.
+MODELS = [m for m in [secret("GEMINI_MODEL"), "gemini-flash-latest", "gemini-2.5-flash"] if m]
+TIMEOUT_MS = 25_000
 LABELS = {
     "CGPA": "CGPA",
     "Internships": "Internships",
@@ -36,7 +39,12 @@ def get_bundle():
 @st.cache_resource
 def make_client(key: str):
     from google import genai
-    return genai.Client(api_key=key)
+    from google.genai import types
+    try:
+        opts = types.HttpOptions(timeout=TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=1))
+    except Exception:  # older SDK without retry_options
+        opts = types.HttpOptions(timeout=TIMEOUT_MS)
+    return genai.Client(api_key=key, http_options=opts)
 
 
 def get_client():
@@ -52,12 +60,18 @@ def ask_gemini(prompt: str) -> str:
             return ("⚠️ App ke Secrets padhe nahi ja sake. Format check karo: "
                     '`GOOGLE_API_KEY = "your-key"` (quotes ke saath).')
         return "⚠️ AI suggestions band hain: `GOOGLE_API_KEY` secrets mein nahi mila."
-    try:
-        resp = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
-        return resp.text or "⚠️ AI ne khaali jawab diya, dobara try karo."
-    except Exception as e:  # network, quota, wrong model name
-        return (f"⚠️ AI suggestions abhi nahi mil paaye ({type(e).__name__}: {str(e)[:160]}). "
-                "Prediction upar sahi hai.")
+    last = None
+    for model in MODELS:
+        try:
+            resp = client.models.generate_content(model=model, contents=prompt)
+            if resp.text:
+                return resp.text
+            last = "empty response"
+        except Exception as e:
+            last = f"{type(e).__name__}: {str(e)[:160]}"
+            if "timeout" in last.lower() or "timed out" in last.lower():
+                break  # don't keep the user waiting on another model
+    return f"⚠️ AI suggestions abhi nahi mil paaye ({last}). Prediction upar sahi hai."
 
 
 def suggestions_prompt(student, prob, gains):

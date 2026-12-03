@@ -87,7 +87,8 @@ What the model says would help most:
 Write in simple Hinglish (Roman script, everyday words, not pure Hindi).
 Give: 1) a two-line honest read of the profile, 2) a 4-week plan with one
 concrete task per week, built around the biggest gaps above, 3) one line of
-encouragement. No generic advice that ignores the profile. Max 200 words."""
+encouragement. No generic advice that ignores the profile. Use only the
+point changes listed above; never promise a final probability. Max 200 words."""
 
 
 bundle = get_bundle()

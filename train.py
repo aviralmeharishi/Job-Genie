@@ -1,7 +1,7 @@
 """Train the placement model.
 
 Run:  python train.py
-Writes final_model.pkl (model + metadata) and metrics.json.
+Writes model/final_model.pkl (model + metadata) and model/metrics.json.
 
 What changed from the old notebook:
 - the scaler is part of the saved Pipeline (before, it was fit on all data
@@ -72,5 +72,5 @@ bundle = {
 }
 with open(MODEL_PATH, "wb") as f:
     pickle.dump(bundle, f)
-with open("metrics.json", "w") as f:
+with open("model/metrics.json", "w") as f:
     json.dump({"chosen": best, "results": results, "rows_used": len(df)}, f, indent=2)

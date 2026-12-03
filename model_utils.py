@@ -20,7 +20,7 @@ FEATURES = [
 TARGET = "PlacementStatus"
 YES_NO = ["ExtracurricularActivities", "PlacementTraining"]
 
-MODEL_PATH = "final_model.pkl"
+MODEL_PATH = "model/final_model.pkl"
 
 
 def load_data(path="data/placementdata.csv"):

@@ -1,0 +1,20 @@
+{
+  "chosen": "monotonic_gradient_boosting",
+  "results": {
+    "logistic_regression": {
+      "cv_roc_auc_mean": 0.8767,
+      "cv_roc_auc_std": 0.0091,
+      "test_roc_auc": 0.8725,
+      "test_accuracy": 0.7996,
+      "test_f1": 0.7625
+    },
+    "monotonic_gradient_boosting": {
+      "cv_roc_auc_mean": 0.8775,
+      "cv_roc_auc_std": 0.0089,
+      "test_roc_auc": 0.8735,
+      "test_accuracy": 0.7991,
+      "test_f1": 0.7563
+    }
+  },
+  "rows_used": 9928
+}

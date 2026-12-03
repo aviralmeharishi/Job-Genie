@@ -1,102 +1,145 @@
-import numpy as np
-import pandas as pd
 import streamlit as st
-import pickle
-import google.generativeai as genai
 
-# Load the trained model
-with open('final_model.pkl', 'rb') as file:
-    model = pickle.load(file)
+from model_utils import load_bundle, out_of_range, predict, what_if
 
-# Configure Gemini AI with Streamlit Secrets
-GOOGLE_API_KEY = st.secrets["GOOGLE_API_KEY"]
-genai.configure(api_key=GOOGLE_API_KEY)
+st.set_page_config(page_title="Job Genie", page_icon="🎩")
 
-def generate_suggestions(prediction):
-    """Generate AI-powered career suggestions using Gemini 1.5 Flash."""
-    model = genai.GenerativeModel("gemini-1.5-flash")  # ✅ Using a supported model
-    
-    prompt = f"""
-    Provide career improvement suggestions in both English and Hindi (normal chat wali hindi boht pure hindi nahi) for a student with a placement probability of {prediction:.2f}.
-    
-    - If the probability is low, provide motivational advice to boost their confidence and encourage them.
-    - If the probability is high, give guidance to prevent overconfidence and suggest ways to continue improving.
-    - Include both general career tips and personalized advice based on the probability.
-    """
-    
-    response = model.generate_content(prompt)  # Generate AI response
-    
-    if response and hasattr(response, "text"):
-        return response.text  # Extract text response
-    else:
-        return "No suggestions available at the moment."
 
-def predictor(inputs):
-    inputs = np.array(inputs, dtype=object)
-    pred = model.predict_proba([inputs])[0][1]
-    
-    suggestions = generate_suggestions(pred)
-    
-    if pred > 0.5:
-        results = f"""✅ You Have Strong Chances of Getting Placed! Keep Up the Hard Work! 🚀\n
-        **Your Probability Of Getting Placed:** {round(pred, 5)}\n
-        **AI Suggestions:**\n{suggestions}\n
-        Stay focused, and best of luck! 🎯"""
-        st.success(results)
-    else:
-        results = f"""⚠️ Your Placement Chances Are Low, But You Can Improve! 💡\n
-        **Your Probability Of Getting Placed:** {round(pred, 5)}\n
-        **AI Suggestions:**\n{suggestions}\n
-        Don't worry! Keep learning and growing! 🌱"""
-        st.error(results)
-    
-    return results
 
-def chatbot():
-    """AI-powered chatbot for career guidance using Gemini 1.5 Flash."""
-    st.subheader("🤖 Job Genie - Your AI Career Coach!")
-    st.write("👋 **Hi, I am Job Genie!** Your personal AI career assistant. Ask me anything about jobs, skills, career growth, or placements, and I'll guide you! 🚀")
+def secret(name, default=None):
+    # st.secrets raises if no secrets file exists (e.g. running locally)
+    try:
+        return st.secrets.get(name, default)
+    except Exception:
+        return default
 
-    user_input = st.text_input("💬 What's on your mind? (e.g., 'How can I improve my resume?' or 'What skills do I need for Data Science?')")
 
-    if st.button("🔮 Ask Job Genie"):
-        if user_input:
-            model = genai.GenerativeModel("gemini-1.5-flash")  # ✅ Using a supported model
-            response = model.generate_content(user_input)  # Get AI response
+GEMINI_MODEL = secret("GEMINI_MODEL", "gemini-3.5-flash")
+LABELS = {
+    "CGPA": "CGPA",
+    "Internships": "Internships",
+    "Projects": "Projects",
+    "Workshops/Certifications": "Workshops / certifications",
+    "AptitudeTestScore": "Aptitude score",
+    "SoftSkillsRating": "Soft skills rating",
+    "SSC_Marks": "10th %",
+    "HSC_Marks": "12th %",
+}
 
-            if response and hasattr(response, "text"):
-                st.write("### 🤖 Job Genie Says:")
-                st.write(response.text)
-            else:
-                st.write("⚠️ Oops! I couldn't generate a response. Please try again.")
-        else:
-            st.warning("🚀 Please enter a question before clicking 'Ask Job Genie'.")
 
-def main():
-    st.title("✨ Job Genie - Your AI-Powered Path to Placement!")
-    st.markdown('### **AN AVIRAL MEHARISHI CREATION** 🎓')
+@st.cache_resource
+def get_bundle():
+    return load_bundle()
 
-    st.write("👋 **Hey there! I’m Job Genie!** I'm here to predict your placement chances and guide you on your career journey! 🌟")
 
-    st.markdown("### 📌 **Let's Get Started!** Fill in your details below:")
+@st.cache_resource
+def get_client():
+    key = secret("GOOGLE_API_KEY")
+    if not key:
+        return None
+    from google import genai
+    return genai.Client(api_key=key)
 
-    cg = st.number_input('🎓 **Enter Your CGPA:**')
-    ssc = st.number_input('📖 **Senior Secondary Score (10th %):**')
-    hsc = st.number_input('📚 **Higher Secondary Score (12th %):**')
-    pr = st.slider('💻 **Number of Projects Completed:**', min_value=0, max_value=10, step=1)
-    inte = st.slider('🛠️ **Number of Internships Done:**', min_value=0, max_value=6, step=1)
-    wk = st.slider('📜 **Workshops/Certifications Attended:**', min_value=0, max_value=10, step=1)
-    apt = st.number_input('🧠 **Enter Your Aptitude Score:**')
-    ss = st.slider('💬 **Soft Skill Rating (Out of 5):**', min_value=0.0, max_value=5.0, step=0.1)
-    ext = 1 if st.radio('🎭 **Are You Active in Extra Curricular Activities?**', ['Yes', "No"]) == "Yes" else 0
-    pt = 1 if st.radio('📈 **Have You Attended Placement Training?**', ['Yes', "No"]) == "Yes" else 0
 
-    inputs = [cg, ssc, hsc, pr, inte, wk, apt, ss, ext, pt]
-    
-    if st.button('✨ Show My Placement Prediction'):
-        predictor(inputs)
-    
-    chatbot()
-    
-if __name__ == '__main__':
-    main()
+def ask_gemini(prompt: str) -> str:
+    client = get_client()
+    if client is None:
+        return "⚠️ AI suggestions band hain: `GOOGLE_API_KEY` secrets mein nahi mila."
+    try:
+        resp = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
+        return resp.text or "⚠️ AI ne khaali jawab diya, dobara try karo."
+    except Exception as e:  # network, quota, wrong model name
+        return f"⚠️ AI suggestions abhi nahi mil paaye ({type(e).__name__}). Prediction upar sahi hai."
+
+
+def suggestions_prompt(student, prob, gains):
+    lines = "\n".join(f"- {LABELS.get(k, k)}: {v}" for k, v in student.items())
+    top = "\n".join(f"- {label}: {d*100:+.1f} points" for label, d in gains[:3])
+    return f"""You are a practical career mentor for Indian college students.
+Student profile:
+{lines}
+Model's placement probability: {prob*100:.0f}%.
+What the model says would help most:
+{top}
+
+Write in simple Hinglish (Roman script, everyday words, not pure Hindi).
+Give: 1) a two-line honest read of the profile, 2) a 4-week plan with one
+concrete task per week, built around the biggest gaps above, 3) one line of
+encouragement. No generic advice that ignores the profile. Max 200 words."""
+
+
+bundle = get_bundle()
+
+st.title("🎩 Job Genie")
+st.caption("Placement chances ka andaaza + agle 4 hafton ka plan · An Aviral Meharishi creation")
+
+tab1, tab2 = st.tabs(["📊 Placement check", "🤖 Career coach chat"])
+
+with tab1:
+    with st.form("student"):
+        c1, c2 = st.columns(2)
+        cgpa = c1.number_input("CGPA", 0.0, 10.0, 7.7, 0.1)
+        apt = c2.number_input("Aptitude test score (0-100)", 0, 100, 80)
+        ssc = c1.number_input("10th % (SSC)", 0.0, 100.0, 70.0, 0.5)
+        hsc = c2.number_input("12th % (HSC)", 0.0, 100.0, 73.0, 0.5)
+        intern = c1.slider("Internships", 0, 6, 1)
+        proj = c2.slider("Projects", 0, 10, 2)
+        work = c1.slider("Workshops / certifications", 0, 10, 1)
+        soft = c2.slider("Soft skills (out of 5)", 0.0, 5.0, 4.4, 0.1)
+        extra = c1.radio("Extracurricular activities?", ["Yes", "No"], index=0, horizontal=True)
+        train = c2.radio("Placement training li hai?", ["Yes", "No"], index=0, horizontal=True)
+        go = st.form_submit_button("✨ Meri chances dikhao")
+
+    if go:
+        student = {
+            "CGPA": cgpa, "Internships": intern, "Projects": proj,
+            "Workshops/Certifications": work, "AptitudeTestScore": apt,
+            "SoftSkillsRating": soft, "ExtracurricularActivities": extra,
+            "PlacementTraining": train, "SSC_Marks": ssc, "HSC_Marks": hsc,
+        }
+        prob = predict(bundle, student)
+        msg = f"**Placement probability: {prob*100:.0f}%**"
+        (st.success if prob >= 0.5 else st.warning)(
+            msg + ("  \nAchhi position hai, isse aur pakka karo." if prob >= 0.5
+                   else "  \nAbhi gap hai, par neeche wale steps se ye badhega."))
+
+        far = out_of_range(bundle, student)
+        if far:
+            notes = ", ".join(f"{LABELS.get(f, f)} {v:g} (data mein {lo:g}-{hi:g})" for f, v, lo, hi in far)
+            st.info(f"ℹ️ Ye values training data ki range se bahar hain: {notes}. Inke liye andaaza kam bharosemand hai.")
+
+        gains = what_if(bundle, student)
+        st.subheader("Kya karne se sabse zyada farak padega")
+        for label, d in gains:
+            st.write(f"- **{label}**: {d*100:+.1f} points")
+
+        st.subheader("🧠 AI plan")
+        with st.spinner("Plan ban raha hai..."):
+            st.markdown(ask_gemini(suggestions_prompt(student, prob, gains)))
+
+    with st.expander("Model ke baare mein"):
+        m = bundle["metrics"][bundle["name"]]
+        st.write(
+            f"Model: `{bundle['name']}` · test ROC-AUC {m['test_roc_auc']} · "
+            f"test accuracy {m['test_accuracy']} · F1 {m['test_f1']}. "
+            "Dataset synthetic Kaggle placement data hai (10,000 students), "
+            "isliye result ek andaaza hai, guarantee nahi.")
+
+with tab2:
+    st.write("👋 Jobs, skills, resume ya interview — kuch bhi poochho.")
+    if "chat" not in st.session_state:
+        st.session_state.chat = []
+    for role, text in st.session_state.chat:
+        st.chat_message(role).markdown(text)
+    q = st.chat_input("Jaise: Data analyst ke liye kaunse skills chahiye?")
+    if q:
+        st.session_state.chat.append(("user", q))
+        st.chat_message("user").markdown(q)
+        history = "\n".join(f"{r}: {t}" for r, t in st.session_state.chat[-8:])
+        prompt = ("You are Job Genie, a friendly career coach for Indian students. "
+                  "Answer in simple Hinglish, practical and specific, under 150 words.\n\n"
+                  f"Conversation so far:\n{history}\nassistant:")
+        with st.spinner("Soch raha hoon..."):
+            ans = ask_gemini(prompt)
+        st.session_state.chat.append(("assistant", ans))
+        st.chat_message("assistant").markdown(ans)

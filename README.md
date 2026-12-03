@@ -2,12 +2,14 @@
 
 **Placement chances ka andaaza, aur unhe badhane ka 4-week plan.**
 
+### 👉 [Open the live app: job-genie.streamlit.app](https://job-genie.streamlit.app/)
+
 [![Live app](https://img.shields.io/badge/Live%20app-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://job-genie.streamlit.app/)
 [![tests](https://github.com/aviralmeharishi/Job-Genie/actions/workflows/tests.yml/badge.svg)](https://github.com/aviralmeharishi/Job-Genie/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9.1-F7931E?logo=scikitlearn&logoColor=white)
 
-![Job Genie screenshot](assets/screenshot.png)
+[![Job Genie screenshot](assets/screenshot.png)](https://job-genie.streamlit.app/)
 
 ## Features
 
@@ -52,13 +54,6 @@ pip install -r requirements.txt
 streamlit run app.py      # the app
 python train.py           # retrain the model
 pytest -q tests           # run the checks
-```
-
-For AI suggestions, add `.streamlit/secrets.toml`:
-
-```toml
-GOOGLE_API_KEY = "your-key"
-# GEMINI_MODEL = "gemini-3.5-flash"   # optional
 ```
 
 ## Limitations

@@ -4,6 +4,8 @@
 
 ### 👉 [Open the live app: job-genie.streamlit.app](https://job-genie.streamlit.app/)
 
+<sub>Free hosting puts the app to sleep when nobody uses it. If you see a "Zzzz" page, click the button and it is back in about a minute.</sub>
+
 [![Live app](https://img.shields.io/badge/Live%20app-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://job-genie.streamlit.app/)
 [![tests](https://github.com/aviralmeharishi/Job-Genie/actions/workflows/tests.yml/badge.svg)](https://github.com/aviralmeharishi/Job-Genie/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
